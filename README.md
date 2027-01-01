@@ -23,7 +23,7 @@ I enjoy learning new technologies, developing projects and turning problems into
 <h3><img src="./assets/h-about.svg" width="100%" alt="🧠 About Me" /></h3>
 
 <p align="center">
-  <img src="./assets/about.svg" width="100%" alt="🎓 Computer Engineering Student · 💻 Interested in Software Engineering & Application Development · 🐍 Developing with Python · 📊 Interested in Data Mining, Machine Learning & Data Analysis · 🌐 Familiar with JavaScript & React · 🗄️ Interested in SQL, MySQL & Database Systems · 🔬 Working on machine learning based software engineering research · 🚀 Always learning, building and improving" />
+  <img src="./assets/about-me.svg" width="100%" alt="🎓 Computer Engineering Student · 💻 Interested in Software Engineering & Application Development · 🐍 Developing with Python · 📊 Interested in Data Mining, Machine Learning & Data Analysis · 🌐 Familiar with JavaScript & React · 🗄️ Interested in SQL, MySQL & Database Systems · 🔬 Working on machine learning based software engineering research · 🚀 Always learning, building and improving" />
 </p>
 
 <h3><img src="./assets/h-snake.svg" width="100%" alt="🐍 Contribution Snake" /></h3>

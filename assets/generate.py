@@ -64,7 +64,7 @@ def save(name, w, h, body, alt, css="", bg=True):
 def hero():
     r = random.Random(11)
     flags = {(3, 2), (5, 9), (8, 5), (10, 11), (12, 3), (14, 8), (7, 0)}
-    b = cells(612, 38, 16, 13, 16, 22, flags, r)
+    b = brackets(1000, 360) + cells(612, 38, 16, 13, 16, 22, flags, r)
     b += f'<g class="beam">{rect(607, 26, 2, 308, ACC, 1)}</g>'
     b += f'<g class="name">{label("Arda Toptas", 54, 186, 78, 700, "#ffffff")}</g>'
     css = (".beam{animation:beam 6s linear infinite}@keyframes beam{0%{transform:none;opacity:1}42%{transform:translateX(352px);opacity:1}46%,100%{transform:translateX(352px);opacity:0}}"
@@ -92,27 +92,41 @@ def heading(name, e, title, major):
     b += cells(974-nc*pitch, (H-nr*pitch)/2+2, nc, nr, size, pitch, {(r.randrange(nc), r.randrange(nr))}, r, .2)
     css = ".emo{animation:emo 4s ease-in-out infinite}@keyframes emo{50%{transform:translateY(-3px)}}"
     if major:
-        b += rect(26, H-3, 948, 2, LINE) + f'<g class="run">{rect(26, H-3, 160, 2, ACC)}</g>'
+        b += rect(26, H-3, 948, 2, LINE) + f'<g class="run">{rect(26, H-3, 160, 2, WARN)}</g>'
         css += ".run{animation:run 5s ease-in-out infinite alternate}@keyframes run{to{transform:translateX(788px)}}"
     save(name, 1000, H, b, f"{e} {title}", css)
 
 
+def brackets(w, h, m=12, n=26):
+    """HUD tarzi kose isaretleri."""
+    d = f"M{m} {m+n}V{m}H{m+n}M{w-m-n} {m}H{w-m}V{m+n}M{w-m} {h-m-n}V{h-m}H{w-m-n}M{m+n} {h-m}H{m}V{h-m-n}"
+    return f'<path d="{d}" fill="none" stroke="{WARN}" stroke-width="2" opacity=".7"/>'
+
+
 def about():
+    """Koruyucu giysi ekranini cagristiran kehribar panel: sirayla yanan satirlar + nabiz cizgisi."""
     rows = [("🎓", "Computer Engineering Student"), ("💻", "Interested in Software Engineering & Application Development"),
             ("🐍", "Developing with Python"), ("📊", "Interested in Data Mining, Machine Learning & Data Analysis"),
             ("🌐", "Familiar with JavaScript & React"), ("🗄️", "Interested in SQL, MySQL & Database Systems"),
             ("🔬", "Working on machine learning based software engineering research"), ("🚀", "Always learning, building and improving")]
-    P = 62
-    H = P*len(rows) + 28
-    b = rect(57, 45, 2, H-90, LINE) + f'<g class="drop">{rect(57, 45, 2, 60, ACC)}</g>'
+    P, T = 60, 30
+    H = T + P*len(rows) + 84
+    b = f'<path d="M716 120H776L906 440H842L780 276L706 440H644L752 214L738 178H716z" fill="{WARN}" opacity=".06"/>'
+    b += brackets(1000, H)
     for i, (e, t) in enumerate(rows):
-        y = 14 + i*P + P/2
-        b += f'<g class="hl" opacity="0" {delay(i-8)}>{rect(100, y-25, 880, 50, CARD, 8)}</g>'
-        b += f'<circle cx="58" cy="{y:g}" r="23" fill="{CARD}" stroke="{LINE}"/><circle class="hl" opacity="0" cx="58" cy="{y:g}" r="23" fill="none" stroke="{ACC}" stroke-width="2" {delay(i-8)}/>'
-        b += f'<text x="58" y="{y+8:g}" font-size="22" text-anchor="middle" font-family="{EMOJI}">{e}</text>' + label(t, 118, y+8, 24, 400)
+        y = T + i*P
+        box = f"M44 {y+6}H84L92 {y+14}V{y+54}H52L44 {y+46}z"
+        bar = f"M104 {y+6}H948L956 {y+14}V{y+54}H112L104 {y+46}z"
+        b += f'<path d="{box}" fill="{CARD}" stroke="{LINE}"/><path d="{bar}" fill="{CARD}" fill-opacity=".55" stroke="{LINE}"/>'
+        b += f'<g class="hl" opacity="0" {delay(i-8)}><path d="{box}" fill="{WARN}" fill-opacity=".16" stroke="{WARN}" stroke-width="2"/><path d="{bar}" fill="{WARN}" fill-opacity=".09" stroke="{WARN}"/></g>'
+        b += f'<text x="68" y="{y+38}" font-size="23" text-anchor="middle" font-family="{EMOJI}">{e}</text>' + label(t, 126, y+38, 24, 500)
+    m = H-42
+    beat = "".join(f"H{x+70}l8 -8l8 8h10l6 6l10 -34l10 44l7 -16h12l10 -10l10 10" for x in (44, 272, 500, 728)) + "H956"
+    b += f'<path d="M44 {m}{beat}" fill="none" stroke="{LINE}" stroke-width="2"/>'
+    b += f'<path class="ekg" d="M44 {m}{beat}" fill="none" stroke="{WARN}" stroke-width="2.5" stroke-linejoin="round" pathLength="100" stroke-dasharray="16 84"/>'
     css = (".hl{animation:hl 8s ease-out infinite}@keyframes hl{0%,100%{opacity:0}3%,12%{opacity:1}26%{opacity:0}}"
-           f".drop{{animation:drop 8s linear infinite}}@keyframes drop{{to{{transform:translateY({H-150}px)}}}}")
-    save("about", 1000, H, b, " ".join(f"{e} {t}" for e, t in rows), css)
+           ".ekg{animation:trace 4s linear infinite}")
+    save("about-me", 1000, H, b, " ".join(f"{e} {t}" for e, t in rows), css)
 
 
 def tiles(name, items):
