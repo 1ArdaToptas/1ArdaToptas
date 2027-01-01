@@ -12,6 +12,7 @@ EMOJI = "'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif"
 # Ortak animasyonlar
 CSS = """
 .trace{animation:trace 6s linear infinite}@keyframes trace{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.ekg{animation:trace 4s linear infinite}
 .scan{animation:scan 6s ease-out infinite}@keyframes scan{0%{opacity:0}4%{opacity:1}30%,100%{opacity:0}}
 .flag{animation:flag 6s ease-out infinite}@keyframes flag{0%{opacity:.15}4%,70%{opacity:1}90%,100%{opacity:.15}}
 """
@@ -32,10 +33,30 @@ def emoji(s, x, y, size, extra=""):
 def delay(t): return f'style="animation-delay:{t:.2f}s"'
 
 
-def card(x, y, w, h, d=0, rx=10):
-    """Kenarinda isik dolasan kart."""
-    return (rect(x, y, w, h, CARD, rx, f'stroke="{LINE}"')
-            + rect(x, y, w, h, "none", rx, f'class="trace" stroke="{ACC}" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="14 86" {delay(d)}'))
+def notch(x, y, w, h, c=10):
+    """Sag ustu ve sol alti kesik cerceve."""
+    return f"M{x:g} {y:g}H{x+w-c:g}L{x+w:g} {y+c:g}V{y+h:g}H{x+c:g}L{x:g} {y+h-c:g}z"
+
+
+def frame(x, y, w, h):
+    return f'<path d="{notch(x, y, w, h)}" fill="{CARD}" fill-opacity=".85" stroke="{LINE}"/>'
+
+
+def card(x, y, w, h, d=0):
+    """Kenarinda kehribar isik dolasan kart."""
+    return frame(x, y, w, h) + f'<path d="{notch(x, y, w, h)}" class="trace" fill="none" stroke="{WARN}" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="14 86" {delay(d)}/>'
+
+
+def lam(x, y, h, op=.06):
+    """Arka plandaki silik lambda (asil cizim 320 birim yuksek)."""
+    return f'<path transform="translate({x} {y}) scale({h/320:.3f})" d="M72 0H132L262 320H198L136 156L62 320H0L108 94L94 58H72z" fill="{WARN}" opacity="{op}"/>'
+
+
+def ekg(xs, y, x0, x1, css_class="ekg"):
+    """Nabiz cizgisi."""
+    d = f"M{x0} {y}" + "".join(f"H{x}l8 -8l8 8h10l6 6l10 -34l10 44l7 -16h12l10 -10l10 10" for x in xs) + f"H{x1}"
+    return (f'<path d="{d}" fill="none" stroke="{LINE}" stroke-width="2"/>'
+            f'<path class="{css_class}" d="{d}" fill="none" stroke="{WARN}" stroke-width="2.5" stroke-linejoin="round" pathLength="100" stroke-dasharray="16 84"/>')
 
 
 def cells(x, y, nc, nr, size, pitch, flags, r, step=.16, t0=0):
@@ -64,7 +85,7 @@ def save(name, w, h, body, alt, css="", bg=True):
 def hero():
     r = random.Random(11)
     flags = {(3, 2), (5, 9), (8, 5), (10, 11), (12, 3), (14, 8), (7, 0)}
-    b = brackets(1000, 360) + cells(612, 38, 16, 13, 16, 22, flags, r)
+    b = brackets(1000, 360) + lam(330, 40, 280, .07) + ekg((150, 360), 302, 54, 560) + cells(612, 38, 16, 13, 16, 22, flags, r)
     b += f'<g class="beam">{rect(607, 26, 2, 308, ACC, 1)}</g>'
     b += f'<g class="name">{label("Arda Toptas", 54, 186, 78, 700, "#ffffff")}</g>'
     css = (".beam{animation:beam 6s linear infinite}@keyframes beam{0%{transform:none;opacity:1}42%{transform:translateX(352px);opacity:1}46%,100%{transform:translateX(352px);opacity:0}}"
@@ -78,15 +99,15 @@ def hero():
                 f"@keyframes k{i}{{0%{{transform:scaleX(1);animation-timing-function:steps({n})}}9%,100%{{transform:scaleX(0)}}}}"
                 f".m{i}{{transform:translateX({w:g}px);animation:m{i} 16s infinite}}"
                 f"@keyframes m{i}{{0%{{transform:none;animation-timing-function:steps({n})}}9%,100%{{transform:translateX({w:g}px)}}}}")
-        b += (f'<g class="role" opacity="{int(i==0)}" {t}><text x="54" y="240" font-family="{MONO}" font-size="21" fill="{ACC}" textLength="{w:g}" lengthAdjust="spacingAndGlyphs">{escape(s)}</text>'
-              f'<g class="k{i}" {t}>{rect(54, 216, w, 34, BG)}</g><g class="m{i}" {t}>{rect(57, 220, 3, 26, WARN, 0, "class=caret".replace("caret", chr(34)+"caret"+chr(34)))}</g></g>')
+        b += (f'<g class="role" opacity="{int(i==0)}" {t}><text x="54" y="240" font-family="{MONO}" font-size="21" fill="{WARN}" textLength="{w:g}" lengthAdjust="spacingAndGlyphs">{escape(s)}</text>'
+              f'<g class="k{i}" {t}>{rect(54, 216, w, 34, BG)}</g><g class="m{i}" {t}>{rect(57, 220, 3, 26, ACC, 0, "class=caret".replace("caret", chr(34)+"caret"+chr(34)))}</g></g>')
     save("hero", 1000, 360, b, "Arda Toptas — " + " · ".join(roles), css)
 
 
 def heading(name, e, title, major):
     r = random.Random(title)
     H, s = (92, 38) if major else (64, 27)
-    b = emoji(e, 26, H/2+s*.36, s, 'class="emo"') + label(title, 26+s*1.65, H/2+s*.35, s, 700)
+    b = (lam(690, 8, H-16, .12) if major else "") + f'<path d="M12 {H-12}V12H24" fill="none" stroke="{WARN}" stroke-width="2" opacity=".7"/>' + emoji(e, 26, H/2+s*.36, s, 'class="emo"') + label(title, 26+s*1.65, H/2+s*.35, s, 700)
     nr, size, pitch = (3, 12, 17) if major else (2, 10, 15)
     nc = 9
     b += cells(974-nc*pitch, (H-nr*pitch)/2+2, nc, nr, size, pitch, {(r.randrange(nc), r.randrange(nr))}, r, .2)
@@ -111,7 +132,7 @@ def about():
             ("🔬", "Working on machine learning based software engineering research"), ("🚀", "Always learning, building and improving")]
     P, T = 60, 30
     H = T + P*len(rows) + 84
-    b = f'<path d="M716 120H776L906 440H842L780 276L706 440H644L752 214L738 178H716z" fill="{WARN}" opacity=".06"/>'
+    b = lam(644, 120, 320)
     b += brackets(1000, H)
     for i, (e, t) in enumerate(rows):
         y = T + i*P
@@ -120,12 +141,8 @@ def about():
         b += f'<path d="{box}" fill="{CARD}" stroke="{LINE}"/><path d="{bar}" fill="{CARD}" fill-opacity=".55" stroke="{LINE}"/>'
         b += f'<g class="hl" opacity="0" {delay(i-8)}><path d="{box}" fill="{WARN}" fill-opacity=".16" stroke="{WARN}" stroke-width="2"/><path d="{bar}" fill="{WARN}" fill-opacity=".09" stroke="{WARN}"/></g>'
         b += f'<text x="68" y="{y+38}" font-size="23" text-anchor="middle" font-family="{EMOJI}">{e}</text>' + label(t, 126, y+38, 24, 500)
-    m = H-42
-    beat = "".join(f"H{x+70}l8 -8l8 8h10l6 6l10 -34l10 44l7 -16h12l10 -10l10 10" for x in (44, 272, 500, 728)) + "H956"
-    b += f'<path d="M44 {m}{beat}" fill="none" stroke="{LINE}" stroke-width="2"/>'
-    b += f'<path class="ekg" d="M44 {m}{beat}" fill="none" stroke="{WARN}" stroke-width="2.5" stroke-linejoin="round" pathLength="100" stroke-dasharray="16 84"/>'
-    css = (".hl{animation:hl 8s ease-out infinite}@keyframes hl{0%,100%{opacity:0}3%,12%{opacity:1}26%{opacity:0}}"
-           ".ekg{animation:trace 4s linear infinite}")
+    b += ekg((114, 342, 570, 798), H-42, 44, 956)
+    css = (".hl{animation:hl 8s ease-out infinite}@keyframes hl{0%,100%{opacity:0}3%,12%{opacity:1}26%{opacity:0}}")
     save("about-me", 1000, H, b, " ".join(f"{e} {t}" for e, t in rows), css)
 
 
@@ -176,39 +193,39 @@ def data():
 
 def network():
     names = ["Cisco Packet Tracer", "IPv4/IPv6", "Subnetting", "VLAN", "DHCP", "DNS", "Routing", "Switching", "LAN/WAN"]
-    X, Y, w, h = [24, 365, 706], [24, 130, 236], 270, 64
-    b, k = "", 0
+    X, Y, w, h = [34, 365, 696], [30, 136, 242], 270, 64
+    b, k = brackets(1000, 336) + lam(365, 8, 320, .07), 0
     def link(x1, y1, x2, y2):
         nonlocal b, k
         d, k = f"M{x1} {y1}L{x2} {y2}", k+1
-        b += f'<path d="{d}" stroke="{LINE}" stroke-width="2"/><path class="trace" d="{d}" stroke="{ACC if k%3 else WARN}" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="16 84" style="animation-duration:{1.6+k%4*.4:.1f}s"/>'
+        b += f'<path d="{d}" stroke="{LINE}" stroke-width="2"/><path class="trace" d="{d}" stroke="{WARN if k%3 else ACC}" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="16 84" style="animation-duration:{1.6+k%4*.4:.1f}s"/>'
     for j in range(3):
         for i in range(3):
             if i < 2: link(X[i]+w, Y[j]+h/2, X[i+1], Y[j]+h/2)
             if j < 2: link(X[i]+w/2, Y[j]+h, X[i]+w/2, Y[j+1])
     for i, t in enumerate(names):
         x, y = X[i % 3], Y[i//3]
-        b += rect(x, y, w, h, CARD, 10, f'stroke="{LINE}"') + label(t, x+w/2, y+41, 25, 600, TEXT, "middle")
-        b += f'<circle class="led" cx="{x+w-14}" cy="{y+14}" r="4" fill="{ACC}" {delay(-i*.37)}/>'
-    save("network", 1000, 324, b, " ".join(names), ".led{animation:led 1.8s steps(1) infinite}@keyframes led{0%{opacity:1}55%{opacity:.2}70%{opacity:1}85%{opacity:.2}}")
+        b += frame(x, y, w, h) + label(t, x+w/2, y+41, 25, 600, TEXT, "middle")
+        b += f'<circle class="led" cx="{x+14}" cy="{y+14}" r="4" fill="{WARN}" {delay(-i*.37)}/>'
+    save("network", 1000, 336, b, " ".join(names), ".led{animation:led 1.8s steps(1) infinite}@keyframes led{0%{opacity:1}55%{opacity:.2}70%{opacity:1}85%{opacity:.2}}")
 
 
 def datasets():
     r = random.Random(21)
-    b = ""
+    b = brackets(1000, 320) + lam(30, 30, 260, .07)
     for i, t in enumerate(["CM1", "JM1", "KC1", "KC2"]):
         y = 52 + i*72
         d = f"M244 160C310 160 300 {y} 366 {y}"
-        b += f'<path d="{d}" fill="none" stroke="{LINE}" stroke-width="2"/><path class="trace" d="{d}" fill="none" stroke="{ACC}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="20 80" style="animation-duration:3s;animation-delay:{-i*.5}s"/>'
-        b += rect(366, y-28, 610, 56, CARD, 10, f'stroke="{LINE}"') + label(t, 390, y+9, 26, 700)
+        b += f'<path d="{d}" fill="none" stroke="{LINE}" stroke-width="2"/><path class="trace" d="{d}" fill="none" stroke="{WARN}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="20 80" style="animation-duration:3s;animation-delay:{-i*.5}s"/>'
+        b += frame(366, y-28, 600, 56) + label(t, 390, y+9, 26, 700)
         b += cells(490, y-17, 22, 2, 15, 21, {(r.randrange(22), r.randrange(2)) for _ in range(4)}, r, .12, i*.5)
-    b += card(24, 122, 220, 76) + label("NASA MDP", 134, 170, 28, 700, TEXT, "middle")
+    b += card(34, 122, 210, 76) + label("NASA MDP", 139, 170, 28, 700, TEXT, "middle")
     save("datasets", 1000, 320, b, "NASA MDP: CM1, JM1, KC1, KC2")
 
 
 if __name__ == "__main__":
     hero(); about(); data(); network(); datasets()
-    for n, e, t in [("hi", "👋", "Hi, I'm Arda"), ("about", "🧠", "About Me"), ("snake", "🐍", "Contribution Snake"), ("stack", "🛠️", "Tech Stack"), ("graduation", "🎓", "Graduation Project")]:
+    for n, e, t in [("hi", "👋", "Hi, I'm Arda"), ("about", "🧠", "About Me"), ("stack", "🛠️", "Tech Stack"), ("graduation", "🎓", "Graduation Project")]:
         heading("h-"+n, e, t, True)
     for n, e, t in [("languages", "💻", "Programming Languages"), ("web", "🌐", "Web Development"), ("databases", "🗄️", "Databases"), ("data", "📊", "Data & Machine Learning"),
                     ("network", "🌐", "Network & Infrastructure"), ("defect", "🔍", "File-Level Software Defect Prediction"), ("datasets", "📂", "Datasets")]:

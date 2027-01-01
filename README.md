@@ -26,16 +26,6 @@ I enjoy learning new technologies, developing projects and turning problems into
   <img src="./assets/about-me.svg" width="100%" alt="🎓 Computer Engineering Student · 💻 Interested in Software Engineering & Application Development · 🐍 Developing with Python · 📊 Interested in Data Mining, Machine Learning & Data Analysis · 🌐 Familiar with JavaScript & React · 🗄️ Interested in SQL, MySQL & Database Systems · 🔬 Working on machine learning based software engineering research · 🚀 Always learning, building and improving" />
 </p>
 
-<h3><img src="./assets/h-snake.svg" width="100%" alt="🐍 Contribution Snake" /></h3>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/1ArdaToptas/1ArdaToptas/output/github-contribution-grid-snake-dark.svg" alt="GitHub Contribution Snake Animation" />
-</p>
-
-<p align="center">
-  <i>Every contribution leaves a trace. Keep building, keep growing.</i>
-</p>
-
 <h3><img src="./assets/h-stack.svg" width="100%" alt="🛠️ Tech Stack" /></h3>
 
 <h3><img src="./assets/h-languages.svg" width="100%" alt="💻 Programming Languages" /></h3>
