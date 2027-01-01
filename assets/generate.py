@@ -1,205 +1,100 @@
-"""README'deki Minecraft temali SVG'leri uretir:  python assets/generate.py"""
+"""README'deki koyu temali animasyonlu SVG'leri uretir:  python assets/generate.py"""
 import random
 from html import escape
 from pathlib import Path
 
 OUT = Path(__file__).parent
-HEX = """0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649562050 0008070300
-001C224100 0041221C00 2A1C7F1C2A 08083E0808 0080703000 0808080808 0000606000 2010080402
-3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907
-3649494936 464949291E 0000140000 0040340000 0008142241 1414141414 0041221408 0201590906
-3E415D594E 7C1211127C 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173
-7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E
-7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F
-6314081463 0304780403 6159494D43 007F414141 0204081020 004141417F 0402010204 4040404040
-0003070800 2054547840 7F28444438 3844444428 384444287F 3854545418 00087E0902 18A4A49C78
-7F08040478 00447D4000 2040403D00 7F10284400 00417F4000 7C04780478 7C08040478 3844444438
-FC18242418 18242418FC 7C08040408 4854545424 04043F4424 3C4040207C 1C2040201C 3C4030403C
-4428102844 4C9090907C 4464544C44 0008364100 0000770000""".split()
+BG, CARD, LINE, TEXT, ACC, WARN = "#0b1016", "#121b25", "#223241", "#e8eef2", "#56b6c2", "#f0a35e"
+SANS = "'Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif"
+MONO = "ui-monospace,'Cascadia Code',Consolas,Menlo,monospace"
+EMOJI = "'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif"
+
+# Ortak animasyonlar
+CSS = """
+.trace{animation:trace 6s linear infinite}@keyframes trace{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.scan{animation:scan 6s ease-out infinite}@keyframes scan{0%{opacity:0}4%{opacity:1}30%,100%{opacity:0}}
+.flag{animation:flag 6s ease-out infinite}@keyframes flag{0%{opacity:.15}4%,70%{opacity:1}90%,100%{opacity:.15}}
+"""
 
 
-def glyph(c):
-    if c == " ":
-        return [0, 0, 0]
-    b = list(bytes.fromhex(HEX[ord(c) - 32]))
-    while b[0] == 0: b.pop(0)
-    while b[-1] == 0: b.pop()
-    return b
+def rect(x, y, w, h, f, rx=0, extra=""):
+    return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{rx}" fill="{f}" {extra}/>'
 
 
-def cols(s):
-    out = []
-    for c in s:
-        out += glyph(c) + [0]
-    return out[:-1]
+def label(s, x, y, size, weight=600, fill=TEXT, anchor="start"):
+    return f'<text x="{x:g}" y="{y:g}" font-family="{SANS}" font-size="{size}" font-weight="{weight}" fill="{fill}" text-anchor="{anchor}">{escape(s)}</text>'
 
 
-def width(s, k): return len(cols(s)) * k
+def emoji(s, x, y, size, extra=""):
+    return f'<text x="{x:g}" y="{y:g}" font-family="{EMOJI}" font-size="{size}" {extra}>{s}</text>'
 
 
-def text(s, x, y, k, fill, shadow=None, depth=1):
-    """Piksel yazi; golge Minecraft'taki gibi bir piksel sag-altta."""
-    d = ""
-    for i, b in enumerate(cols(s)):
-        r = 0
-        while r < 8:
-            if b >> r & 1:
-                e = r
-                while e < 8 and b >> e & 1: e += 1
-                d += f"M{x+i*k:g} {y+r*k:g}h{k:g}v{(e-r)*k:g}h-{k:g}z"
-                r = e
+def delay(t): return f'style="animation-delay:{t:.2f}s"'
+
+
+def card(x, y, w, h, d=0, rx=10):
+    """Kenarinda isik dolasan kart."""
+    return (rect(x, y, w, h, CARD, rx, f'stroke="{LINE}"')
+            + rect(x, y, w, h, "none", rx, f'class="trace" stroke="{ACC}" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="14 86" {delay(d)}'))
+
+
+def cells(x, y, nc, nr, size, pitch, flags, r, step=.16, t0=0):
+    """Soldan saga taranan modul izgarasi; flags = hatali olarak isaretlenenler."""
+    o = ""
+    for c in range(nc):
+        base = lit = ""
+        for q in range(nr):
+            a = (x+c*pitch, y+q*pitch, size, size)
+            if (c, q) in flags:
+                o += rect(*a, WARN, 3, f'class="flag" {delay(t0+c*step-6)}')
             else:
-                r += 1
-    o = f'<path d="{d}" fill="{shadow}" transform="translate({k*depth:g} {k*depth:g})"/>' if shadow else ""
-    return o + f'<path d="{d}" fill="{fill}"/>'
+                base += rect(*a, r.choice(["#16212c", "#1a2733", "#1f2e3b"]), 3)
+                lit += rect(*a, ACC, 3, f'fill-opacity="{r.choice([.35,.6,.9])}"')
+        o += base + f'<g class="scan" opacity="0" {delay(t0+c*step-6)}>{lit}</g>'
+    return o
 
 
-def rect(x, y, w, h, f, extra=""):
-    return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" fill="{f}" {extra}/>'
-
-
-def shade(c, f):
-    return "#" + "".join(f"{max(0,min(255,int(int(c[i:i+2],16)*f))):02x}" for i in (1, 3, 5))
-
-
-def save(name, w, h, body, label, css=""):
-    style = f"<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>" if css else ""
+def save(name, w, h, body, alt, css="", bg=True):
     (OUT / f"{name}.svg").write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:g} {h:g}" width="{w:g}" height="{h:g}" '
-        f'role="img" aria-label="{escape(label, quote=True)}">{style}{body}</svg>\n', encoding="utf-8")
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{escape(alt, quote=True)}">'
+        f'<style>{CSS}{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
+        + (rect(0, 0, w, h, BG, 14) if bg else "") + body + "</svg>\n", encoding="utf-8")
 
 
-def tile(x, y, s, pal, rnd, n=5):
-    """n x n piksellik doku blogu."""
-    p = s / n
-    o = rect(x, y, s, s, pal[0])
-    for j in range(n):
-        for i in range(n):
-            c = rnd.choice(pal)
-            if c != pal[0]: o += rect(x + i*p, y + j*p, p, p, c)
-    return o
+def hero():
+    r = random.Random(11)
+    flags = {(3, 2), (5, 9), (8, 5), (10, 11), (12, 3), (14, 8), (7, 0)}
+    b = cells(612, 38, 16, 13, 16, 22, flags, r)
+    b += f'<g class="beam">{rect(607, 26, 2, 308, ACC, 1)}</g>'
+    b += f'<g class="name">{label("Arda Toptas", 54, 186, 78, 700, "#ffffff")}</g>'
+    css = (".beam{animation:beam 6s linear infinite}@keyframes beam{0%{transform:none;opacity:1}42%{transform:translateX(352px);opacity:1}46%,100%{transform:translateX(352px);opacity:0}}"
+           ".name{animation:name 1.2s cubic-bezier(.16,1,.3,1)}@keyframes name{from{opacity:0;transform:translateY(24px)}}"
+           ".role{animation:role 16s linear infinite}@keyframes role{0%,24.9%{opacity:1}25%,100%{opacity:0}}"
+           ".caret{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}")
+    roles = ["Computer Engineer", "Software Developer", "Data Mining & Machine Learning Enthusiast", "Building | Learning | Improving"]
+    for i, s in enumerate(roles):
+        n, w, t = len(s), len(s)*12.4, f'style="animation-delay:{i*4-16}s"'
+        css += (f".k{i}{{transform-origin:{54+w:g}px 0;transform:scaleX(0);animation:k{i} 16s infinite}}"
+                f"@keyframes k{i}{{0%{{transform:scaleX(1);animation-timing-function:steps({n})}}9%,100%{{transform:scaleX(0)}}}}"
+                f".m{i}{{transform:translateX({w:g}px);animation:m{i} 16s infinite}}"
+                f"@keyframes m{i}{{0%{{transform:none;animation-timing-function:steps({n})}}9%,100%{{transform:translateX({w:g}px)}}}}")
+        b += (f'<g class="role" opacity="{int(i==0)}" {t}><text x="54" y="240" font-family="{MONO}" font-size="21" fill="{ACC}" textLength="{w:g}" lengthAdjust="spacingAndGlyphs">{escape(s)}</text>'
+              f'<g class="k{i}" {t}>{rect(54, 216, w, 34, BG)}</g><g class="m{i}" {t}>{rect(57, 220, 3, 26, WARN, 0, "class=caret".replace("caret", chr(34)+"caret"+chr(34)))}</g></g>')
+    save("hero", 1000, 360, b, "Arda Toptas — " + " · ".join(roles), css)
 
 
-GRASS = ["#5d9c3b", "#6cb045", "#4f8a31"]
-DIRT = ["#866043", "#79553a", "#966c4a"]
-STONE = ["#7d7d7d", "#747474", "#8a8a8a"]
-
-
-def grass(x, y, s, rnd):
-    p = s / 5
-    o = tile(x, y, s, DIRT, rnd) + rect(x, y, s, p, GRASS[0])
-    for i in range(5):
-        o += rect(x + i*p, y, p, p * rnd.choice([1, 2, 2]), rnd.choice(GRASS))
-    return o
-
-
-def header():
-    r = random.Random(7)
-    W, H, B = 1000, 340, 20
-    b = "".join(rect(0, i*34, W, 34.5, c) for i, c in enumerate(
-        ["#5b93e8", "#669bea", "#71a4ec", "#7dadee", "#89b6f0", "#96bff2", "#a4c9f4", "#b2d2f6", "#c0dcf8", "#c0dcf8"]))
-    b += rect(880, 26, 64, 64, "#fff3a6") + rect(888, 34, 48, 48, "#fffbe0")
-    for cls, y, shapes in [("c1", 30, [(60, 140), (420, 180), (760, 100)]), ("c2", 176, [(20, 110), (330, 90), (640, 150)])]:
-        g = ""
-        for off in (0, W):
-            for x, w in shapes:
-                g += rect(x+off, y, w, 20, "#fff") + rect(x+off+20, y-10, w-50, 10, "#fff") + rect(x+off+10, y+20, w-10, 8, "#dfeafa")
-        b += f'<g class="{cls}" opacity=".85">{g}</g>'
-    hts = [5,5,5,4,4,4,4,3,3,3,3,3,3,2,2,2,2,2,3,3,3,3,3,3,3,2,2,2,2,2,3,3,3,3,4,4,4,4,4,5,5,5,5,4,4,4,4,5,5,5]
-    ground = lambda c: H - hts[c]*B
-    def tree(c):
-        g, x = ground(c), c*B
-        o = "".join(tile(x, g-B*(i+1), B, ["#6b5130", "#5b4427", "#7a5e39"], r) for i in range(3))
-        for row, a, z in [(3, -2, 3), (4, -2, 3), (5, -1, 2)]:
-            for i in range(a, z):
-                o += tile(x+i*B, g-B*row, B, ["#3f7a28", "#356a20", "#4b8c30"], r)
-        return o
-    b += tree(4) + tree(45)
-    # creeper
-    cx, g = 32*B + 4, ground(32)
-    cr = ["#4fae45", "#62c257", "#3f9437"]
-    body = tile(cx, g-76, 32, cr, r, 8) + tile(cx+6, g-44, 20, cr, r) + tile(cx+6, g-32, 20, cr, r)
-    body += tile(cx+2, g-12, 12, ["#3f9437", "#357f2e"], r, 3) + tile(cx+18, g-12, 12, ["#3f9437", "#357f2e"], r, 3)
-    body += f'<g class="eye">{rect(cx+4,g-66,8,8,"#101510")}{rect(cx+20,g-66,8,8,"#101510")}</g>'
-    body += rect(cx+12, g-58, 8, 12, "#101510") + rect(cx+8, g-54, 4, 12, "#101510") + rect(cx+20, g-54, 4, 12, "#101510")
-    b += body
-    ores = ["#5decf5", "#e8433a", "#fcee4b", "#2fe07a"]
-    for c, h in enumerate(hts):
-        for lvl in range(h):
-            x, y = c*B, H - (h-lvl)*B
-            if lvl == 0: b += grass(x, y, B, r)
-            elif lvl == 1: b += tile(x, y, B, DIRT, r)
-            else:
-                b += tile(x, y, B, STONE, r)
-                if r.random() < .22:
-                    o = r.choice(ores)
-                    b += rect(x+4, y+4, 4, 4, o) + rect(x+12, y+8, 4, 4, o) + rect(x+4, y+12, 8, 4, o)
-    for c in (9, 15, 22, 27, 37):
-        x, g = c*B+8, ground(c)
-        b += rect(x, g-12, 4, 12, "#3c7a26") + rect(x-4, g-16, 12, 8, r.choice(["#e23b32", "#ffd83d"])) + rect(x, g-14, 4, 4, "#fff3a6")
-    # tas logo
-    k, s = 12, "Arda Toptas"
-    x, y = (W - width(s, k)) / 2, 42
-    for d in range(10, 0, -2): b += text(s, x, y+d, k, "#2b2b2b" if d > 6 else "#4b4b4b")
-    b += text(s, x, y, k, "#d2d2d2")
-    for i, col in enumerate(cols(s)):
-        for q in range(8):
-            if col >> q & 1:
-                if not (q and col >> (q-1) & 1): b += rect(x+i*k, y+q*k, k, 3, "#f7f7f7")
-                if r.random() < .3: b += rect(x+i*k+r.choice([0, 4, 8]), y+q*k+r.choice([4, 8]), 4, 4, "#a9a9a9")
-    css = (".c1{animation:d 90s linear infinite}.c2{animation:d 60s linear infinite}"
-           "@keyframes d{to{transform:translateX(-1000px)}}.eye{animation:e 5s steps(1) infinite}@keyframes e{0%{opacity:1}94%{opacity:0}97%{opacity:1}}")
-    save("header", W, H, b, "Arda Toptas", css)
-
-
-def divider():
-    r = random.Random(3)
-    save("divider", 1000, 20, "".join(grass(i*20, 0, 20, r) for i in range(50)), "")
-
-
-def sign(name, emoji, title, k, wood):
+def heading(name, e, title, major):
     r = random.Random(title)
-    tw = width(title, k)
-    ew = 13*k
-    W, H = max(tw + ew + 14*k, 90*k), 17*k
-    b = rect(0, 0, W, H, shade(wood, .42)) + rect(k, k, W-2*k, H-2*k, wood)
-    b += rect(k, k, W-2*k, k, shade(wood, 1.22)) + rect(k, H-2*k, W-2*k, k, shade(wood, .7))
-    for y in range(2, 15):
-        if y in (6, 11): b += rect(k, y*k, W-2*k, k/2, shade(wood, .68))
-        for _ in range(int(W/k/22)):
-            w = r.randint(3, 9)*k
-            b += rect(r.randrange(k, int(W-w-k)), y*k, w, k/2, shade(wood, r.choice([.86, 1.1])))
-    for x in (3*k, W-4*k):
-        for y in (3*k, H-4*k): b += rect(x, y, k, k, "#3a3a3a") + rect(x, y, k/2, k/2, "#bbbbbb")
-    x = (W - tw - ew) / 2
-    b += f'<text x="{x:g}" y="{12*k:g}" font-size="{8*k:g}" font-family="Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,sans-serif">{emoji}</text>'
-    b += text(title, x+ew, 5*k, k, "#ffffff", "#2a1c0c")
-    save(name, W, H, b, f"{emoji} {title}")
-
-
-def panel(w, h):
-    return (rect(0, 0, w, h, "#111") + rect(3, 3, w-6, h-6, "#555") + rect(3, 3, w-9, h-9, "#fff")
-            + rect(9, 9, w-18, h-18, "#c6c6c6"))
-
-
-def slot(x, y, w, h, f="#8b8b8b"):
-    return rect(x, y, w, h, "#fff") + rect(x, y, w-3, h-3, "#373737") + rect(x+3, y+3, w-6, h-6, f)
-
-
-def wrap(s, k, maxw):
-    lines = [""]
-    for word in s.split(" "):
-        t = (lines[-1] + " " + word).strip()
-        if lines[-1] and width(t, k) > maxw: lines.append(word)
-        else: lines[-1] = t
-    assert all(width(l, k) <= maxw for l in lines), s
-    return lines
-
-
-def lines_at(s, x, cy, k, maxw):
-    ls = wrap(s, k, maxw)
-    y = cy - (len(ls)*10 - 3)*k/2
-    return "".join(text(l, x, y+i*10*k, k, "#ffffff", "#3a3a3a") for i, l in enumerate(ls))
+    H, s = (92, 38) if major else (64, 27)
+    b = emoji(e, 26, H/2+s*.36, s, 'class="emo"') + label(title, 26+s*1.65, H/2+s*.35, s, 700)
+    nr, size, pitch = (3, 12, 17) if major else (2, 10, 15)
+    nc = 9
+    b += cells(974-nc*pitch, (H-nr*pitch)/2+2, nc, nr, size, pitch, {(r.randrange(nc), r.randrange(nr))}, r, .2)
+    css = ".emo{animation:emo 4s ease-in-out infinite}@keyframes emo{50%{transform:translateY(-3px)}}"
+    if major:
+        b += rect(26, H-3, 948, 2, LINE) + f'<g class="run">{rect(26, H-3, 160, 2, ACC)}</g>'
+        css += ".run{animation:run 5s ease-in-out infinite alternate}@keyframes run{to{transform:translateX(788px)}}"
+    save(name, 1000, H, b, f"{e} {title}", css)
 
 
 def about():
@@ -207,64 +102,103 @@ def about():
             ("🐍", "Developing with Python"), ("📊", "Interested in Data Mining, Machine Learning & Data Analysis"),
             ("🌐", "Familiar with JavaScript & React"), ("🗄️", "Interested in SQL, MySQL & Database Systems"),
             ("🔬", "Working on machine learning based software engineering research"), ("🚀", "Always learning, building and improving")]
-    W, R = 900, 74
-    H = R*len(rows) + 34
-    b = panel(W, H)
+    P = 62
+    H = P*len(rows) + 28
+    b = rect(57, 45, 2, H-90, LINE) + f'<g class="drop">{rect(57, 45, 2, 60, ACC)}</g>'
     for i, (e, t) in enumerate(rows):
-        y = 20 + i*R
-        b += slot(20, y, 66, 66) + slot(94, y, W-114, 66, "#6f6f6f")
-        b += f'<text x="53" y="{y+46}" font-size="36" text-anchor="middle" font-family="Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,sans-serif">{e}</text>'
-        b += lines_at(t, 114, y+33, 3, W-154)
-    save("about", W, H, b, " ".join(e+" "+t for e, t in rows))
+        y = 14 + i*P + P/2
+        b += f'<g class="hl" opacity="0" {delay(i-8)}>{rect(100, y-25, 880, 50, CARD, 8)}</g>'
+        b += f'<circle cx="58" cy="{y:g}" r="23" fill="{CARD}" stroke="{LINE}"/><circle class="hl" opacity="0" cx="58" cy="{y:g}" r="23" fill="none" stroke="{ACC}" stroke-width="2" {delay(i-8)}/>'
+        b += f'<text x="58" y="{y+8:g}" font-size="22" text-anchor="middle" font-family="{EMOJI}">{e}</text>' + label(t, 118, y+8, 24, 400)
+    css = (".hl{animation:hl 8s ease-out infinite}@keyframes hl{0%,100%{opacity:0}3%,12%{opacity:1}26%{opacity:0}}"
+           f".drop{{animation:drop 8s linear infinite}}@keyframes drop{{to{{transform:translateY({H-150}px)}}}}")
+    save("about", 1000, H, b, " ".join(f"{e} {t}" for e, t in rows), css)
 
 
-def cube(cx, cy, s, c, r):
-    """Izometrik blok: ust, sol, sag yuzler 4x4 piksel dokulu."""
-    o, n = "", 4
-    u, v = s*.87/n, s*.5/n
-    for (ax, ay), (bx, by), f in [((u, -v), (u, v), 1.2), ((u, v), (0, s/n), .9), ((u, -v), (0, s/n), .65)]:
-        ox, oy = {1.2: (cx-s*.87, cy-s*.5), .9: (cx-s*.87, cy-s*.5), .65: (cx, cy)}[f]
-        q = lambda i, j: f"{ox+i*ax+j*bx:.1f} {oy+i*ay+j*by:.1f}"
-        o += f'<path d="M{q(0,0)}L{q(n,0)}L{q(n,n)}L{q(0,n)}z" fill="{shade(c,f)}"/>'
-        for i in range(n):
-            for j in range(n):
-                if r.random() < .4:
-                    o += f'<path d="M{q(i,j)}L{q(i+1,j)}L{q(i+1,j+1)}L{q(i,j+1)}z" fill="{shade(c, f*r.choice([.86,1.13]))}"/>'
-    return o
-
-
-def inventory(name, items, ncol, side):
-    """side=True: blok solda, yazi sagda; False: yazi blogun altinda."""
-    r = random.Random(name)
-    W, ch = 900, 84 if side else 122
-    cw = (W-36)/ncol
-    nrow = -(-len(items)//ncol)
-    H = nrow*ch + 36
-    b = panel(W, H)
+def tiles(name, items):
+    n = len(items)
+    w = (1000-28-12*(n-1))/n
+    b = ""
     for i, (t, c) in enumerate(items):
-        x, y = 18 + i % ncol*cw, 18 + i//ncol*ch
-        b += slot(x+2, y+2, cw-4, ch-4)
-        if side:
-            b += cube(x+42, y+ch/2, 25, c, r) + lines_at(t, x+78, y+ch/2, 3, cw-90)
-        else:
-            k = 2.5 if ncol > 4 else 3
-            b += cube(x+cw/2, y+46, 29, c, r) + text(t, x+(cw-width(t, k))/2, y+90, k, "#ffffff", "#3a3a3a")
-    save(name, W, H, b, " ".join(t for t, _ in items))
+        x = 14+i*(w+12)
+        b += card(x, 14, w, 92, -i*6/n) + label(t, x+w/2, 62, 27, 600, TEXT, "middle")
+        b += rect(x+w/2-30, 80, 60, 4, LINE, 2) + f'<g class="bar" style="transform-origin:{x+w/2:g}px 0;animation-delay:{i*.35-4:.2f}s">{rect(x+w/2-30, 80, 60, 4, c, 2)}</g>'
+    save(name, 1000, 120, b, " ".join(t for t, _ in items), ".bar{animation:bar 4s ease-in-out infinite}@keyframes bar{0%,100%{transform:scaleX(.2)}50%{transform:none}}")
+
+
+def data():
+    """Her yontem icin ne yaptigini gosteren kucuk bir animasyon (120x70 alan)."""
+    r = random.Random(5)
+    dot = lambda x, y, f=ACC, e="", q=4: f'<circle cx="{x:g}" cy="{y:g}" r="{q}" fill="{f}" {e}/>'
+    pre = "".join(f'<g class="lvl" style="transform-origin:0 66px;--s:{s};animation-delay:{i*.08:.2f}s">{rect(6+i*19, 26, 11, 40, ACC, 2)}</g>' for i, s in enumerate([.4, 1.5, .7, 1.3, .3, 1.1]))
+    eda = "".join(dot(8+i*9, 60-i*3.8+r.uniform(-9, 9), ACC, f'class="pop" {delay(i*.2-4)}') for i in range(12))
+    sel = "".join(rect(6+i*19, 6, 11, 60, ACC if i in (1, 4) else "#3a5061", 2, "" if i in (1, 4) else 'class="drp"') for i in range(6))
+    cla = "".join(dot(12+r.random()*36, 8+r.random()*42) for _ in range(7)) + "".join(dot(72+r.random()*36, 22+r.random()*42, WARN) for _ in range(7))
+    cla += f'<path class="sep" d="M74 2L46 70" stroke="{TEXT}" stroke-width="2"/>'
+    clu = ""
+    for cx, cy, f in [(22, 20, ACC), (96, 22, WARN), (58, 54, "#9fb4c0")]:
+        for _ in range(6):
+            clu += dot(cx+r.uniform(-9, 9), cy+r.uniform(-9, 9), f, f'class="gat" style="--x:{(60-cx)*.7+r.uniform(-28,28):.0f}px;--y:{(35-cy)*.7+r.uniform(-16,16):.0f}px"')
+    prd = f'<path d="M4 60L24 48L44 52L64 34" fill="none" stroke="#9fb4c0" stroke-width="3" stroke-linejoin="round"/><path class="drw" d="M64 34L84 28L116 8" fill="none" stroke="{ACC}" stroke-width="3" stroke-linejoin="round" pathLength="100" stroke-dasharray="100"/>'
+    ano = "".join(dot(10+i*14, 46+r.uniform(-6, 6), "#9fb4c0") for i in range(8)) + dot(80, 14, WARN, "", 5) + f'<circle class="png" cx="80" cy="14" r="5" fill="none" stroke="{WARN}" stroke-width="2" style="transform-origin:80px 14px"/>'
+    pts = [(14, 14), (14, 56), (60, 35), (106, 14), (106, 56)]
+    ass = "".join(f'<path d="M{pts[a][0]} {pts[a][1]}L{pts[z][0]} {pts[z][1]}" stroke="#3a5061" stroke-width="2"/><path class="trace" d="M{pts[a][0]} {pts[a][1]}L{pts[z][0]} {pts[z][1]}" stroke="{WARN}" stroke-width="3" pathLength="100" stroke-dasharray="25 75" style="animation-duration:2s;animation-delay:{-k*.4}s"/>' for k, (a, z) in enumerate([(0, 2), (1, 2), (2, 3), (2, 4)]))
+    ass += "".join(dot(x, y, ACC, "", 7) for x, y in pts)
+    items = [("Data Preprocessing", pre), ("Exploratory Data Analysis", eda), ("Feature Selection", sel), ("Classification", cla),
+             ("Clustering", clu), ("Predictive Modeling", prd), ("Anomaly Detection", ano), ("Association Rule Mining", ass)]
+    b = ""
+    for i, (t, g) in enumerate(items):
+        x, y = 14 + i % 2*492, 14 + i//2*120
+        b += card(x, y, 480, 108, -i*.75) + f'<g transform="translate({x+20} {y+19})">{g}</g>' + label(t, x+160, y+63, 25)
+    css = (".lvl{animation:lvl 4s ease-in-out infinite}@keyframes lvl{0%,15%,100%{transform:scaleY(var(--s))}45%,75%{transform:none}}"
+           ".pop{animation:pop 4s infinite}@keyframes pop{0%{opacity:0}8%,80%{opacity:1}100%{opacity:0}}"
+           ".drp{animation:drp 4s ease-in-out infinite;opacity:.35}@keyframes drp{0%,20%,100%{opacity:1}50%,80%{opacity:.15}}"
+           ".sep{transform-origin:60px 36px;animation:sep 4s ease-in-out infinite}@keyframes sep{0%,100%{transform:rotate(-38deg)}45%,75%{transform:none}}"
+           ".gat{animation:gat 5s ease-in-out infinite}@keyframes gat{0%,10%,100%{transform:translate(var(--x),var(--y))}50%,80%{transform:none}}"
+           ".drw{animation:drw 4s ease-in-out infinite}@keyframes drw{0%{stroke-dashoffset:100}50%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:0;opacity:0}}"
+           ".png{animation:png 2s ease-out infinite}@keyframes png{from{transform:none;opacity:1}to{transform:scale(3);opacity:0}}")
+    save("data", 1000, 496, b, " · ".join(t for t, _ in items), css)
+
+
+def network():
+    names = ["Cisco Packet Tracer", "IPv4/IPv6", "Subnetting", "VLAN", "DHCP", "DNS", "Routing", "Switching", "LAN/WAN"]
+    X, Y, w, h = [24, 365, 706], [24, 130, 236], 270, 64
+    b, k = "", 0
+    def link(x1, y1, x2, y2):
+        nonlocal b, k
+        d, k = f"M{x1} {y1}L{x2} {y2}", k+1
+        b += f'<path d="{d}" stroke="{LINE}" stroke-width="2"/><path class="trace" d="{d}" stroke="{ACC if k%3 else WARN}" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="16 84" style="animation-duration:{1.6+k%4*.4:.1f}s"/>'
+    for j in range(3):
+        for i in range(3):
+            if i < 2: link(X[i]+w, Y[j]+h/2, X[i+1], Y[j]+h/2)
+            if j < 2: link(X[i]+w/2, Y[j]+h, X[i]+w/2, Y[j+1])
+    for i, t in enumerate(names):
+        x, y = X[i % 3], Y[i//3]
+        b += rect(x, y, w, h, CARD, 10, f'stroke="{LINE}"') + label(t, x+w/2, y+41, 25, 600, TEXT, "middle")
+        b += f'<circle class="led" cx="{x+w-14}" cy="{y+14}" r="4" fill="{ACC}" {delay(-i*.37)}/>'
+    save("network", 1000, 324, b, " ".join(names), ".led{animation:led 1.8s steps(1) infinite}@keyframes led{0%{opacity:1}55%{opacity:.2}70%{opacity:1}85%{opacity:.2}}")
+
+
+def datasets():
+    r = random.Random(21)
+    b = ""
+    for i, t in enumerate(["CM1", "JM1", "KC1", "KC2"]):
+        y = 52 + i*72
+        d = f"M244 160C310 160 300 {y} 366 {y}"
+        b += f'<path d="{d}" fill="none" stroke="{LINE}" stroke-width="2"/><path class="trace" d="{d}" fill="none" stroke="{ACC}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="20 80" style="animation-duration:3s;animation-delay:{-i*.5}s"/>'
+        b += rect(366, y-28, 610, 56, CARD, 10, f'stroke="{LINE}"') + label(t, 390, y+9, 26, 700)
+        b += cells(490, y-17, 22, 2, 15, 21, {(r.randrange(22), r.randrange(2)) for _ in range(4)}, r, .12, i*.5)
+    b += card(24, 122, 220, 76) + label("NASA MDP", 134, 170, 28, 700, TEXT, "middle")
+    save("datasets", 1000, 320, b, "NASA MDP: CM1, JM1, KC1, KC2")
 
 
 if __name__ == "__main__":
-    header(); divider(); about()
-    OAK, SPRUCE = "#a8824f", "#7a5a34"
-    for n, e, t in [("hi", "👋", "Hi, I'm Arda"), ("snake", "🐍", "Contribution Snake"), ("stack", "🛠️", "Tech Stack"), ("graduation", "🎓", "Graduation Project")]:
-        sign("sign-"+n, e, t, 5, OAK)
-    for n, e, t in [("about", "🧠", "About Me"), ("languages", "💻", "Programming Languages"), ("web", "🌐", "Web Development"), ("databases", "🗄️", "Databases"),
-                    ("data", "📊", "Data & Machine Learning"), ("network", "🌐", "Network & Infrastructure"), ("defect", "🔍", "File-Level Software Defect Prediction")]:
-        sign("sign-"+n, e, t, 3, SPRUCE)
-    sign("sign-datasets", "📂", "Datasets", 3, "#8a6a3c")
-    inventory("inv-languages", [("Python", "#3f7cac"), ("C", "#6f8fc9"), ("C#", "#8a4fb0"), ("Java", "#d9772b"), ("JavaScript", "#e3c62f")], 5, False)
-    inventory("inv-web", [("HTML", "#e0562f"), ("CSS", "#2f7fd0"), ("JavaScript", "#e3c62f"), ("React", "#4cc6e0")], 4, False)
-    inventory("inv-databases", [("MySQL", "#2f7a96"), ("SQLite", "#4aa3d8"), ("SQL", "#c98a3a"), ("JSON", "#5c5c5c")], 4, False)
-    inventory("inv-data", list(zip(["Data Preprocessing", "Exploratory Data Analysis", "Feature Selection", "Classification", "Clustering", "Predictive Modeling", "Anomaly Detection", "Association Rule Mining"],
-              ["#5decf5", "#2fc46a", "#e2c033", "#d2453c", "#3f63c9", "#b0b0b0", "#8a4fb0", "#d9772b"])), 2, True)
-    inventory("inv-network", list(zip(["Cisco Packet Tracer", "IPv4/IPv6", "Subnetting", "VLAN", "DHCP", "DNS", "Routing", "Switching", "LAN/WAN"],
-              ["#3aa0c9", "#5d9c3b", "#866043", "#8a8a8a", "#d2453c", "#e2c033", "#5decf5", "#8a4fb0", "#2fc46a"])), 3, True)
+    hero(); about(); data(); network(); datasets()
+    for n, e, t in [("hi", "👋", "Hi, I'm Arda"), ("about", "🧠", "About Me"), ("snake", "🐍", "Contribution Snake"), ("stack", "🛠️", "Tech Stack"), ("graduation", "🎓", "Graduation Project")]:
+        heading("h-"+n, e, t, True)
+    for n, e, t in [("languages", "💻", "Programming Languages"), ("web", "🌐", "Web Development"), ("databases", "🗄️", "Databases"), ("data", "📊", "Data & Machine Learning"),
+                    ("network", "🌐", "Network & Infrastructure"), ("defect", "🔍", "File-Level Software Defect Prediction"), ("datasets", "📂", "Datasets")]:
+        heading("h-"+n, e, t, False)
+    tiles("languages", [("Python", "#4b8bbe"), ("C", "#7f9fd8"), ("C#", "#a06cc8"), ("Java", "#e07b39"), ("JavaScript", "#e8cf3e")])
+    tiles("web", [("HTML", "#e5623a"), ("CSS", "#3b8fdc"), ("JavaScript", "#e8cf3e"), ("React", "#5fd0ea")])
+    tiles("databases", [("MySQL", "#4a93ad"), ("SQLite", "#5bb0e0"), ("SQL", "#f0a35e"), ("JSON", "#9fb4c0")])
